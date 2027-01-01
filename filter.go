@@ -220,6 +220,10 @@ func PathFilterFromQuery(ctx context.Context, query string) (PathFilter, error) 
 	}
 	if matchPath && matchTitle {
 		or = "or"
+		// "not (a or b)" is "not a and not b".
+		if not != "" {
+			or = "and"
+		}
 	}
 	if !atEnd {
 		like = like + "%"
