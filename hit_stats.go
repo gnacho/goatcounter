@@ -116,6 +116,10 @@ type HitStat struct {
 	//  c   Campaign (via query parameter)
 	//  o   Other
 	RefScheme *string `db:"ref_scheme" json:"ref_scheme,omitempty"`
+
+	// Number of sessions with just this page and no events; only set for the
+	// entries and exits pages.
+	Bounces *int `db:"bounces" json:"bounces,omitempty"`
 }
 
 type HitStats struct {

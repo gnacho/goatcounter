@@ -31,6 +31,9 @@ to 18, which means you'll have to do a dump/restore or use pg_upgrade.
 - Add `/api/v0/stats/channels` to get the number of sessions by acquisition
   channel (search, social, AI assistants, etc.)
 
+- Add `/api/v0/stats/sessions`, `/api/v0/stats/entries`, and
+  `/api/v0/stats/exits` to get the bounces, entry pages, and exit pages.
+
 ### Fixes
 
 - Improve performance of filter with a large amount (100,000s) of paths.
