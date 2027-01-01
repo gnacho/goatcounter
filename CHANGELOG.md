@@ -34,6 +34,10 @@ to 18, which means you'll have to do a dump/restore or use pg_upgrade.
 - Add `/api/v0/stats/sessions`, `/api/v0/stats/entries`, and
   `/api/v0/stats/exits` to get the bounces, entry pages, and exit pages.
 
+- Add `/api/v0/stats/funnel` to see how many sessions visited pages or sent
+  events in order, and `/api/v0/stats/goals` to get this for all goals in the
+  site settings.
+
 ### Fixes
 
 - Improve performance of filter with a large amount (100,000s) of paths.

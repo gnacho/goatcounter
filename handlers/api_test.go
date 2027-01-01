@@ -1144,3 +1144,35 @@ func TestAPISiteSelect(t *testing.T) {
 		ztest.Code(t, rr, 403)
 	})
 }
+
+func TestAPIGoals(t *testing.T) {
+	ctx := gctest.DB(t)
+	req := func(method, path, body string, wantCode int) string {
+		t.Helper()
+		r, rr := newAPITest(ctx, t, method, path, strings.NewReader(body),
+			goatcounter.APIPermStats|goatcounter.APIPermSiteUpdate)
+		newBackend(ctx).ServeHTTP(rr, r)
+		ztest.Code(t, rr, wantCode)
+		return rr.Body.String()
+	}
+
+	req("PATCH", "/api/v0/sites/1", `{"settings": {"goals": [{"name": "", "steps": ["*"]}]}}`, 400)
+	req("PATCH", "/api/v0/sites/1", `{"settings": {"collect": 511, "goals": [{"name": "Buy", "steps": ["/", "buy"]}]}}`, 200)
+
+	site := goatcounter.MustGetSite(ctx)
+	if err := site.ByID(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	gctest.StoreHits(ctx, t, false, goatcounter.Hit{Path: "/"}, goatcounter.Hit{Path: "buy", Event: true})
+
+	want := `{"goals": [{"name": "Buy", "sessions": 1, "steps": [
+		{"path": "/", "count": 1}, {"path": "buy", "count": 1}]}]}`
+	if d := ztest.Diff(req("GET", "/api/v0/stats/goals", "", 200), want, ztest.DiffJSON); d != "" {
+		t.Error(d)
+	}
+	want = `{"sessions": 1, "steps": [{"path": "buy", "count": 1}, {"path": "/", "count": 0}]}`
+	if d := ztest.Diff(req("GET", "/api/v0/stats/funnel?steps=buy&steps=/", "", 200), want, ztest.DiffJSON); d != "" {
+		t.Error(d)
+	}
+	req("GET", "/api/v0/stats/funnel", "", 400)
+}

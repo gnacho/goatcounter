@@ -178,6 +178,7 @@ func (h settings) mainSave(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	site := Site(r.Context())
+	args.Settings.KeepData(site.Settings)
 	site.Settings = args.Settings
 	site.LinkDomain = args.LinkDomain
 
@@ -325,6 +326,7 @@ func (h settings) sitesAdd(w http.ResponseWriter, r *http.Request) error {
 	// Create new site.
 	newSite.Parent = &account.ID
 	newSite.Settings = Site(r.Context()).Settings
+	newSite.Settings.KeepData(goatcounter.SiteSettings{})
 	err = zdb.TX(r.Context(), func(ctx context.Context) error {
 		err = newSite.Insert(ctx)
 		if err != nil {
@@ -455,7 +457,9 @@ func (h settings) sitesCopySettings(w http.ResponseWriter, r *http.Request) erro
 	}
 
 	for _, c := range copies {
-		c.Settings = master.Settings
+		settings := master.Settings
+		settings.KeepData(c.Settings)
+		c.Settings = settings
 		err := c.Update(r.Context())
 		if err != nil {
 			return err

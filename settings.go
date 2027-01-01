@@ -70,6 +70,7 @@ type (
 		Collect        zint.Bitflag16 `json:"collect"`
 		CollectRegions Strings        `json:"collect_regions"`
 		AllowEmbed     Strings        `json:"allow_embed"`
+		Goals          []Goal         `json:"goals,omitempty"`
 	}
 
 	// UserSettings are all user preferences.
@@ -371,6 +372,12 @@ func (ss *SiteSettings) Defaults(ctx context.Context) {
 	}
 }
 
+// KeepData copies everything that can only be set from the API, and isn't in the
+// settings form. This belongs to one site and shouldn't be copied to others.
+func (ss *SiteSettings) KeepData(from SiteSettings) {
+	ss.Goals = from.Goals
+}
+
 func (ss *SiteSettings) Validate(ctx context.Context) error {
 	v := NewValidate(ctx)
 
@@ -397,6 +404,15 @@ func (ss *SiteSettings) Validate(ctx context.Context) error {
 				v.URL("allow_embed", d)
 			}
 		}
+	}
+	if len(ss.Goals) > maxGoals {
+		v.Appendf("goals", "can't have more than %d goals", maxGoals)
+	}
+	for i, g := range ss.Goals {
+		k := fmt.Sprintf("goals[%d]", i)
+		v.Required(k+".name", g.Name)
+		v.Len(k+".name", g.Name, 0, 200)
+		validateSteps(&v, k+".steps", g.Steps)
 	}
 
 	return v.ErrorOrNil()
