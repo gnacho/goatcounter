@@ -1171,14 +1171,18 @@ type (
 // Get browser/system/etc. stats.
 //
 // Page can be: browsers, systems, locations, languages, sizes, campaigns,
-// toprefs.
+// toprefs, channels.
+//
+// The "channels" page counts sessions by how people found the site: direct,
+// search, ai, social, email, campaign, referral, or internal. This uses the
+// referrer of the first page in a session.
 //
 // Query: apiStatsRequest
 // Response 200: apiStatsResponse
 func (h api) stats(w http.ResponseWriter, r *http.Request) error {
 	v := goatcounter.NewValidate(r.Context())
 	page := v.Include("page", chi.URLParam(r, "page"), []string{
-		"browsers", "systems", "locations", "languages", "sizes", "campaigns", "toprefs"})
+		"browsers", "systems", "locations", "languages", "sizes", "campaigns", "toprefs", "channels"})
 	if v.HasErrors() {
 		return v
 	}
@@ -1226,6 +1230,8 @@ func (h api) stats(w http.ResponseWriter, r *http.Request) error {
 		f = stats.ListCampaigns
 	case "toprefs":
 		f = stats.ListTopRefs
+	case "channels":
+		f = stats.ListChannels
 	}
 	includeIDs, _, err := findPaths(r.Context(), args.PathByName, args.IncludePaths, nil)
 	if err != nil {
@@ -1253,14 +1259,15 @@ func (h api) stats(w http.ResponseWriter, r *http.Request) error {
 // GET /api/v0/stats/{page}/{id} stats
 // Get detailed stats for an ID.
 //
-// Page can be: browsers, systems, locations, sizes, campaigns, toprefs.
+// Page can be: browsers, systems, locations, sizes, campaigns, toprefs,
+// channels.
 //
 // Query: apiStatsRequest
 // Response 200: apiStatsResponse
 func (h api) statsDetail(w http.ResponseWriter, r *http.Request) error {
 	v := goatcounter.NewValidate(r.Context())
 	page := v.Include("page", chi.URLParam(r, "page"), []string{
-		"browsers", "systems", "locations", "sizes", "campaigns", "toprefs"})
+		"browsers", "systems", "locations", "sizes", "campaigns", "toprefs", "channels"})
 	if v.HasErrors() {
 		return v
 	}
@@ -1302,6 +1309,8 @@ func (h api) statsDetail(w http.ResponseWriter, r *http.Request) error {
 		f = stats.ListSize
 	case "toprefs":
 		f = stats.ListTopRef
+	case "channels":
+		f = stats.ListChannel
 	case "campaigns":
 		f = func(ctx context.Context, id string, rng ztime.Range, pathFilter goatcounter.PathFilter, limit, offset int) error {
 			n, err := zstrconv.ParseInt[goatcounter.CampaignID](id, 0)

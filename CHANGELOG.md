@@ -28,6 +28,9 @@ to 18, which means you'll have to do a dump/restore or use pg_upgrade.
 - Add `-alert-url` flag to send a message if a site stops receiving visits, or
   gets a lot more or fewer visits than usual.
 
+- Add `/api/v0/stats/channels` to get the number of sessions by acquisition
+  channel (search, social, AI assistants, etc.)
+
 ### Fixes
 
 - Improve performance of filter with a large amount (100,000s) of paths.
