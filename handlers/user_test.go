@@ -175,7 +175,7 @@ func TestUserLoginMFA(t *testing.T) {
 	newBackend(ctx).ServeHTTP(rr, r)
 	ztest.Code(t, rr, 200)
 
-	var mac, logintoken string
+	var mac, pending string
 	{
 		m := regexp.MustCompile(`<input type="hidden" name="loginmac" value="([^"]+)">`).
 			FindStringSubmatch(rr.Body.String())
@@ -188,7 +188,7 @@ func TestUserLoginMFA(t *testing.T) {
 		mac = m[1]
 	}
 	{
-		m := regexp.MustCompile(`<input type="hidden" name="user_logintoken" value="([^"]+)">`).
+		m := regexp.MustCompile(`<input type="hidden" name="pending_token" value="([^"]+)">`).
 			FindStringSubmatch(rr.Body.String())
 		if len(m) != 2 {
 			t.Fatal()
@@ -196,7 +196,7 @@ func TestUserLoginMFA(t *testing.T) {
 		if m[1] == "" {
 			t.Fatal()
 		}
-		logintoken = m[1]
+		pending = m[1]
 	}
 
 	testTOTP = true
@@ -204,9 +204,9 @@ func TestUserLoginMFA(t *testing.T) {
 
 	r, rr = newTest(ctx, "POST", "/user/totplogin", nil)
 	body, ct, err = ztest.MultipartForm(map[string]string{
-		"loginmac":        mac,
-		"user_logintoken": logintoken,
-		"totp_token":      "123456",
+		"loginmac":      mac,
+		"pending_token": pending,
+		"totp_token":    "123456",
 	})
 	if err != nil {
 		t.Fatal(err)
