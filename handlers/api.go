@@ -73,6 +73,11 @@ func (h api) mount(r chi.Router, db zdb.DB, ratelimits Ratelimits) {
 		addCORS(),
 		middleware.AllowContentType("application/json"),
 		Ratelimit(false, func(r *http.Request) ([]limiter.Store, string) {
+			// Browsers send a CORS preflight before the real request. It does
+			// no work, and a 429 on it shows up as a CORS error.
+			if r.Method == "OPTIONS" {
+				return nil, ""
+			}
 			switch r.URL.Path {
 			default:
 				return []limiter.Store{ratelimits.API2, ratelimits.API}, ""

@@ -976,3 +976,31 @@ func TestAPIStatsDetail(t *testing.T) {
 		})
 	}
 }
+
+func TestAPIRatelimitCORS(t *testing.T) {
+	ctx := gctest.DB(t)
+	r, _ := newAPITest(ctx, t, "GET", "/api/v0/me", nil, goatcounter.APIPermCount)
+	r.Header.Set("Origin", "https://dashboard.example.com")
+
+	limits := NewRatelimits()
+	limits.Set("api", 1, 3600)
+	backend := NewBackend(zdb.MustGetDB(ctx), nil, true, goatcounter.Config(ctx).GoatcounterCom,
+		"example.com", "", 10, 0, limits)
+
+	do := func(method string, want int) {
+		t.Helper()
+		req := r.Clone(r.Context())
+		req.Method = method
+		rr := httptest.NewRecorder()
+		backend.ServeHTTP(rr, req)
+		ztest.Code(t, rr, want)
+		if h := rr.Header().Get("Access-Control-Expose-Headers"); !strings.Contains(h, "Retry-After") {
+			t.Errorf("%s: Retry-After not exposed: %q", method, h)
+		}
+	}
+	do("OPTIONS", 200)
+	do("OPTIONS", 200)
+	do("GET", 200)
+	do("GET", 429)
+	do("OPTIONS", 200)
+}

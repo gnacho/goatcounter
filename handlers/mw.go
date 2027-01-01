@@ -492,6 +492,8 @@ func addCORS() func(http.Handler) http.Handler {
 			if o != "" {
 				w.Header().Add("Access-Control-Allow-Credentials", "true")
 				w.Header().Add("Access-Control-Allow-Origin", "*")
+				w.Header().Add("Access-Control-Expose-Headers",
+					"Retry-After, X-Rate-Limit-Limit, X-Rate-Limit-Remaining, X-Rate-Limit-Reset")
 				if r.Method == "OPTIONS" {
 					w.Header().Add("Access-Control-Allow-Headers", "Authorization, Content-Type")
 					w.Header().Add("Access-Control-Allow-Methods", "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT")
