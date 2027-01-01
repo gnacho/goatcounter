@@ -371,7 +371,7 @@ func TestDBAPIToken(t *testing.T) {
 			"-db="+dbc,
 			"-user=1",
 			"-name=abc def",
-			"-perm=count,export,site_read,site_create,site_update")
+			"-perm=count,stats,export,site_read,site_create,site_update")
 		wantExit(t, exit, out, 0)
 
 		have := zdb.DumpString(ctx, `
@@ -380,7 +380,7 @@ func TestDBAPIToken(t *testing.T) {
 		`)
 		want := `
 			api_token_id  site_id  user_id  name     permissions  sites
-			1             1        1        abc def  62           [1]`
+			1             1        1        abc def  126          [1]`
 		if d := zdb.Diff(have, want); d != "" {
 			t.Error(d)
 		}

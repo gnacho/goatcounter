@@ -152,6 +152,7 @@ create and update commands:
                     values:
 
                         count        Allow recording pageviews with /v0/count
+                        stats        Reading statistics.
                         export       Allow creating exports.
                         site_read    Reading site information.
                         site_create  Creating new sites.
@@ -1057,6 +1058,7 @@ func getPerm(permFlag string) (zint.Bitflag64, error) {
 	for _, p := range zstring.Fields(permFlag, ",") {
 		pp, ok := map[string]zint.Bitflag64{
 			"count":       goatcounter.APIPermCount,
+			"stats":       goatcounter.APIPermStats,
 			"export":      goatcounter.APIPermExport,
 			"site_read":   goatcounter.APIPermSiteRead,
 			"site_create": goatcounter.APIPermSiteCreate,
