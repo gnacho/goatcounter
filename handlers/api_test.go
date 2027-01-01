@@ -251,6 +251,41 @@ func TestAPIBasics(t *testing.T) {
 
 }
 
+// The first call of a token that is new or idle for a day updates last_used_at.
+func TestAPITokenLastUsed(t *testing.T) {
+	for _, lastUsed := range []string{"null", "'2019-01-01 00:00:00'"} {
+		t.Run(lastUsed, func(t *testing.T) {
+			ctx := gctest.DB(t)
+			r, rr := newAPITest(ctx, t, "GET", "/api/v0/me", nil, goatcounter.APIPermCount)
+			err := zdb.Exec(ctx, `update api_tokens set last_used_at = `+lastUsed)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var before, after goatcounter.APIToken
+			key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if err := before.ByToken(ctx, key); err != nil {
+				t.Fatal(err)
+			}
+
+			// A real request has no user before the token is checked.
+			r = r.WithContext(goatcounter.WithUser(r.Context(), &goatcounter.User{}))
+			newBackend(ctx).ServeHTTP(rr, r)
+			ztest.Code(t, rr, 200)
+
+			if err := after.ByToken(ctx, key); err != nil {
+				t.Fatal(err)
+			}
+			if after.LastUsedAt == nil || (before.LastUsedAt != nil && !after.LastUsedAt.After(*before.LastUsedAt)) {
+				t.Errorf("last_used_at not updated: %v", after.LastUsedAt)
+			}
+			if after.UserID != before.UserID || after.SiteID != before.SiteID || !after.CreatedAt.Equal(before.CreatedAt) {
+				t.Errorf("token changed:\nbefore: %+v\nafter:  %+v", before, after)
+			}
+		})
+	}
+}
+
 func TestAPICount(t *testing.T) {
 	empty := `
 		hit_id  site_id  path  title  event  browser  system  session  ref  ref_s  width  loc  first  created_at

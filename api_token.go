@@ -129,6 +129,11 @@ func (t APIToken) FormatPermissions() string {
 var _ zdb.Defaulter = &APIToken{}
 
 func (t *APIToken) Defaults(ctx context.Context) {
+	// Also called on updates. Only a new token gets these: the API updates
+	// last_used_at before it knows the user, which would reset UserID to 0.
+	if t.ID != 0 {
+		return
+	}
 	t.SiteID = MustGetSite(ctx).IDOrParent()
 	t.UserID = MustGetUser(ctx).ID
 	t.Token = zcrypto.Secret256()
@@ -141,7 +146,7 @@ func (t *APIToken) Validate(ctx context.Context) error {
 	v := NewValidate(ctx)
 	v.Required("name", t.Name)
 	v.Required("site_id", t.SiteID)
-	v.Required("user_id", t.SiteID)
+	v.Required("user_id", t.UserID)
 	v.Required("token", t.Token)
 	if t.Permissions == 1 {
 		v.Append("permissions", z18n.T(ctx, "validate/need-one|must select at least one"))
