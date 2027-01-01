@@ -22,6 +22,7 @@ import (
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 	"zgo.at/goatcounter/v2"
+	"zgo.at/goatcounter/v2/pkg/log"
 	"zgo.at/guru"
 	"zgo.at/zcache/v2"
 	"zgo.at/zdb"
@@ -273,8 +274,8 @@ func (h vcounter) counter(w http.ResponseWriter, r *http.Request) error {
 	// "cache buster" URL params so can't use all of r.URL.
 	cachekey := strconv.FormatInt(int64(site.ID), 10) + "-" + path + "." + ext + "-" + q.Get("start") + "-" + q.Get("end")
 
-	getcount := func() (vcache, error) {
-		notfound, out, ct, err := h.get(r.Context(), path, ext, q, total)
+	getcount := func(ctx context.Context) (vcache, error) {
+		notfound, out, ct, err := h.get(ctx, path, ext, q, total)
 		if err != nil {
 			return vcache{}, err
 		}
@@ -303,16 +304,21 @@ func (h vcounter) counter(w http.ResponseWriter, r *http.Request) error {
 		if expired {
 			if _, ok := vcounterUpdate.Get(cachekey); !ok {
 				vcounterUpdate.Set(cachekey, struct{}{})
+				// The request context is cancelled as soon as we return.
+				ctx := context.WithoutCancel(r.Context())
 				go func() {
 					defer vcounterUpdate.Delete(cachekey)
-					getcount()
+					_, err := getcount(ctx)
+					if err != nil {
+						log.Error(ctx, err)
+					}
 				}()
 			}
 		}
 		return send(cached)
 	}
 
-	c, err := getcount()
+	c, err := getcount(r.Context())
 	if err != nil {
 		return err
 	}
