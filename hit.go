@@ -102,7 +102,7 @@ func (h *Hit) cleanPath(ctx context.Context) {
 
 		// Internet archive.
 		// /web/20200104233523/https://www.arp242.net/tmux.html
-		if strings.HasPrefix(h.Path, "/web/20") {
+		if isWaybackPath(h.Path) {
 			u, err := url.Parse(h.Path[20:])
 			if err == nil {
 				h.Path = u.Path
@@ -170,6 +170,21 @@ func (h *Hit) cleanPath(ctx context.Context) {
 		u.RawQuery = q.Encode()
 		h.Path = "/" + strings.Trim(u.String(), "/")
 	}
+}
+
+// isWaybackPath reports if this is a path such as
+// /web/20200104233523/https://example.com/page
+func isWaybackPath(p string) bool {
+	if len(p) <= 20 || !strings.HasPrefix(p, "/web/") || p[19] != '/' {
+		return false
+	}
+	for i := 5; i < 19; i++ {
+		if p[i] < '0' || p[i] > '9' {
+			return false
+		}
+	}
+	rest := p[20:]
+	return strings.HasPrefix(rest, "http://") || strings.HasPrefix(rest, "https://")
 }
 
 // Defaults sets fields to default values, unless they're already set.
