@@ -31,6 +31,7 @@ var Tasks = []Task{
 	{"renew ACME certs", renewACME, 2 * time.Hour},
 	{"rm old exports", oldExports, 1 * time.Hour},
 	{"send email reports", EmailReports, 1 * time.Hour},
+	{"send traffic alerts", TrafficAlerts, 1 * time.Hour},
 	{"cycle sessions", sessions, 1 * time.Minute},
 	{"persist hits", persistAndStat, time.Duration(persistInterval.Load())},
 	{"vacuum filters", oldFilters, 1 * time.Hour},
@@ -122,6 +123,7 @@ func TaskVacuumOldSites() error { return bgrun.RunTask("cron:vacuumDeleted") }
 func TaskACME() error           { return bgrun.RunTask("cron:renewACME") }
 func TaskSessions() error       { return bgrun.RunTask("cron:sessions") }
 func TaskEmailReports() error   { return bgrun.RunTask("cron:emailReports") }
+func TaskTrafficAlerts() error  { return bgrun.RunTask("cron:TrafficAlerts") }
 func TaskPersistAndStat() error { return bgrun.RunTask("cron:persistAndStat") }
 func WaitOldExports()           { bgrun.Wait("cron:oldExports") }
 func WaitDataRetention()        { bgrun.Wait("cron:dataRetention") }
@@ -129,4 +131,5 @@ func WaitVacuumOldSites()       { bgrun.Wait("cron:vacuumDeleted") }
 func WaitACME()                 { bgrun.Wait("cron:renewACME") }
 func WaitSessions()             { bgrun.Wait("cron:sessions") }
 func WaitEmailReports()         { bgrun.Wait("cron:emailReports") }
+func WaitTrafficAlerts()        { bgrun.Wait("cron:TrafficAlerts") }
 func WaitPersistAndStat()       { bgrun.Wait("cron:persistAndStat") }

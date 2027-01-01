@@ -120,6 +120,15 @@ Flags:
 
   -email-from  From: address in emails. Default: <user>@<hostname>
 
+  -alert-url   Send a message to this URL if a site stops receiving visits, or if
+               it gets a lot more or fewer visits than in the previous weeks.
+               This is checked every hour, and needs at least three weeks of
+               data. Sites with few visits are only included in the check for
+               all sites combined.
+
+               The message is sent as plain text in a POST request, which works
+               with e.g. ntfy: "https://user:pass@ntfy.sh/topic".
+
   -errors      What to do with errors; they're always printed to stderr.
 
                  mailto:to_addr[,from_addr]  Email to this address; the
@@ -204,6 +213,7 @@ func cmdServe(f zli.Flags, ready chan<- struct{}, stop chan struct{}, saas bool)
 		flagTLS      = f.String("http", "tls")
 		errorsFlag   = f.String("", "errors")
 		from         = f.String("", "email-from")
+		alertURL     = f.String("", "alert-url")
 		geodbFlag    = f.String("", "geodb")
 		ratelimit    = f.String("", "ratelimit")
 		apiMax       = f.Int(0, "api-max")
@@ -234,6 +244,9 @@ func cmdServe(f zli.Flags, ready chan<- struct{}, stop chan struct{}, saas bool)
 
 	mailer := flagEmail(&v, smtp.String())
 	flagErrors(&v, errorsFlag.String(), mailer)
+	if alertURL.String() != "" {
+		v.URLLocal("-alert-url", alertURL.String())
+	}
 	geodb := setupGeo(&v, geodbFlag.String())
 	ratelimits := setupRatelimits(&v, ratelimit.String())
 	*from.Pointer() = flagFrom(&v, saas, from.String(), domain.String())
@@ -283,6 +296,7 @@ func cmdServe(f zli.Flags, ready chan<- struct{}, stop chan struct{}, saas bool)
 	c.Dev = dev.Bool()
 	c.BasePath = basePath.String()
 	c.EmailFrom = from.String()
+	c.AlertURL = alertURL.String()
 
 	if port.Int() > 0 {
 		c.Port = fmt.Sprintf(":%d", port.Int())

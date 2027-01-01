@@ -78,6 +78,7 @@ type GlobalConfig struct {
 	GoatcounterCom bool
 	Port           string
 	EmailFrom      string
+	AlertURL       string
 	BcryptMinCost  bool
 }
 
