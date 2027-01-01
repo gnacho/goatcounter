@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -56,5 +57,51 @@ func TestCounterRefresh(t *testing.T) {
 	ztest.Code(t, rr, 200)
 	if !strings.Contains(rr.Body.String(), `"count":"1"`) {
 		t.Errorf("wrong count: %s", rr.Body.String())
+	}
+}
+
+// Options from one request should not show up in the response of another.
+func TestCounterOptions(t *testing.T) {
+	ctx := gctest.DB(t)
+	vcounterCache.Reset()
+
+	site := Site(ctx)
+	site.Settings.AllowCounter = true
+	if err := site.Update(ctx); err != nil {
+		t.Fatal(err)
+	}
+	gctest.StoreHits(ctx, t, false, goatcounter.Hit{Site: site.ID, Path: "/a", FirstVisit: true})
+
+	backend := newBackend(ctx)
+	get := func(t *testing.T, code int, path string, q url.Values) string {
+		t.Helper()
+		r, rr := newTest(ctx, "GET", path+"?"+q.Encode(), nil)
+		backend.ServeHTTP(rr, r)
+		ztest.Code(t, rr, code)
+		return rr.Body.String()
+	}
+
+	for _, path := range []string{"/counter/a.html", "/counter/a.svg"} {
+		t.Run(path, func(t *testing.T) {
+			if b := get(t, 200, path, url.Values{"style": {"div > b { color: red }"}}); !strings.Contains(b, "div > b { color: red }") {
+				t.Error("style not applied")
+			}
+			b := get(t, 200, path, nil)
+			if strings.Contains(b, "color: red") {
+				t.Error("style from the previous request")
+			}
+			if strings.Contains(b, "\x00") {
+				t.Error("placeholder in output")
+			}
+			if b := get(t, 200, path, url.Values{"style": {"b { color: blue }"}}); !strings.Contains(b, "color: blue") {
+				t.Error("style not applied to cached output")
+			}
+			if b := get(t, 200, path, url.Values{"no_branding": {"1"}}); strings.Contains(b, "stats by GoatCounter") {
+				t.Error("no_branding not applied to cached output")
+			}
+			if b := get(t, 400, path, url.Values{"style": {"</style><script>alert(1)</script>"}}); strings.Contains(b, "<script>alert") {
+				t.Error("HTML in style")
+			}
+		})
 	}
 }

@@ -114,11 +114,14 @@ var (
 	vcounterUpdate = zcache.New[string, struct{}](zcache.NoExpiration, zcache.NoExpiration)
 )
 
+// Placeholder for the style parameter in cached output, so that the style from
+// one request is never sent to someone else.
+const vcounterStyle = "\x00style\x00"
+
 func (h vcounter) get(ctx context.Context, path, ext string, q url.Values, total bool) (bool, []byte, string, error) {
 	var (
 		site       = Site(ctx)
 		noBranding = q.Get("no_branding") != ""
-		style      = q.Get("style")
 	)
 
 	var (
@@ -176,7 +179,7 @@ func (h vcounter) get(ctx context.Context, path, ext string, q url.Values, total
 		if total {
 			s = strings.Replace(s, "page", "site", 1)
 		}
-		return notfound, fmt.Appendf(nil, s, style, count), "text/html;charset=utf-8", nil
+		return notfound, fmt.Appendf(nil, s, vcounterStyle, count), "text/html;charset=utf-8", nil
 	case "svg":
 		s := svg
 		if noBranding {
@@ -185,7 +188,7 @@ func (h vcounter) get(ctx context.Context, path, ext string, q url.Values, total
 		if total {
 			s = strings.Replace(s, "page", "site", 1)
 		}
-		return notfound, fmt.Appendf(nil, s, style, count), "image/svg+xml", nil
+		return notfound, fmt.Appendf(nil, s, vcounterStyle, count), "image/svg+xml", nil
 	case "png":
 		src := pngImg
 		if total {
@@ -257,7 +260,14 @@ func (h vcounter) counter(w http.ResponseWriter, r *http.Request) error {
 		q         = r.URL.Query()
 		path, ext = zfilepath.SplitExt(r.URL.Path[9:])
 		total     = path == "TOTAL"
+		style     = q.Get("style")
 	)
+	// This is inserted in a <style> element; "<" has no use in CSS there, but can
+	// be used to close the element and add arbitrary HTML.
+	if strings.Contains(style, "<") {
+		return guru.New(400, "style parameter cannot contain '<'")
+	}
+
 	// Sanitize slashes, but only if we can't find the path (so events work).
 	if !total {
 		var p goatcounter.Path
@@ -270,9 +280,10 @@ func (h vcounter) counter(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	// Don't need to take options in to account for cache. Some people are using
-	// "cache buster" URL params so can't use all of r.URL.
-	cachekey := strconv.FormatInt(int64(site.ID), 10) + "-" + path + "." + ext + "-" + q.Get("start") + "-" + q.Get("end")
+	// Some people are using "cache buster" URL params so can't use all of r.URL.
+	// The style is filled in when sending the response.
+	cachekey := strconv.FormatInt(int64(site.ID), 10) + "-" + path + "." + ext + "-" + q.Get("start") + "-" + q.Get("end") +
+		"-" + strconv.FormatBool(q.Get("no_branding") != "")
 
 	getcount := func(ctx context.Context) (vcache, error) {
 		notfound, out, ct, err := h.get(ctx, path, ext, q, total)
@@ -294,7 +305,7 @@ func (h vcounter) counter(w http.ResponseWriter, r *http.Request) error {
 		if c.notfound {
 			w.WriteHeader(404)
 		}
-		w.Write(c.out)
+		w.Write(bytes.Replace(c.out, []byte(vcounterStyle), []byte(style), 1))
 		return nil
 	}
 
