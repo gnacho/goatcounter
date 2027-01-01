@@ -144,7 +144,7 @@ func (h *HitStats) ListTopRefs(ctx context.Context, rng ztime.Range, pathFilter 
 		"filter":     filterSQL,
 		"ref":        site.LinkDomainURL(false) + "%",
 		"limit":      limit + 1,
-		"limit2":     limit + (limit * 3),
+		"limit2":     (offset + limit + 1) * 4,
 		"offset":     offset,
 		"has_domain": site.LinkDomain != "",
 	})
