@@ -3,8 +3,10 @@ package goatcounter
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
+	"zgo.at/json"
 	"zgo.at/zstd/ztest"
 )
 
@@ -238,4 +240,35 @@ func TestStrings(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestFloatsUnmarshalJSON(t *testing.T) {
+	tests := []struct {
+		in      string
+		want    Floats
+		wantErr bool
+	}{
+		{`null`, nil, false},
+		{`[]`, Floats{}, false},
+		{`[1920]`, Floats{1920}, false},
+		{`[1920, 1080, 1.5]`, Floats{1920, 1080, 1.5}, false},
+		{`1920`, Floats{1920}, false},
+		{`"1920"`, Floats{1920}, false},
+		{`"1920,1080,1.5"`, Floats{1920, 1080, 1.5}, false},
+		{`["x"]`, nil, true},
+		{`{}`, nil, true},
+		{`true`, nil, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			var have struct{ Size Floats }
+			err := json.Unmarshal([]byte(`{"Size": `+tt.in+`}`), &have)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("wrong error: %v", err)
+			}
+			if err == nil && !slices.Equal(have.Size, tt.want) {
+				t.Errorf("\nhave: %v\nwant: %v", have.Size, tt.want)
+			}
+		})
+	}
 }

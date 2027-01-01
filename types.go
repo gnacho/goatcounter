@@ -1,11 +1,13 @@
 package goatcounter
 
 import (
+	"bytes"
 	"database/sql/driver"
 	"fmt"
 	"slices"
 	"strings"
 
+	"zgo.at/json"
 	"zgo.at/zstd/zfloat"
 	"zgo.at/zstd/zint"
 )
@@ -38,6 +40,36 @@ type Floats []float64
 func (l Floats) String() string                { return zfloat.Join(l, ", ") }
 func (l Floats) Value() (driver.Value, error)  { return zfloat.Join(l, ","), nil }
 func (l *Floats) UnmarshalText(v []byte) error { return l.Scan(v) }
+
+// UnmarshalJSON accepts an array of numbers or a single number, in addition to
+// the comma-separated string.
+func (l *Floats) UnmarshalJSON(v []byte) error {
+	v = bytes.TrimSpace(v)
+	switch {
+	case len(v) == 0 || bytes.Equal(v, []byte("null")):
+		return nil
+	case v[0] == '[':
+		var f []float64
+		if err := json.Unmarshal(v, &f); err != nil {
+			return err
+		}
+		*l = f
+		return nil
+	case v[0] == '"':
+		var s string
+		if err := json.Unmarshal(v, &s); err != nil {
+			return err
+		}
+		return l.Scan(s)
+	default:
+		var f float64
+		if err := json.Unmarshal(v, &f); err != nil {
+			return err
+		}
+		*l = Floats{f}
+		return nil
+	}
+}
 
 func (l *Floats) Scan(v any) error {
 	if v == nil {
