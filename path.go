@@ -244,6 +244,9 @@ func (p Path) Merge(ctx context.Context, paths Paths) error {
 				"in":      db2.In(ctx),
 			})
 	})
+	if err == nil {
+		MustGetSite(ctx).ClearCache(ctx, true)
+	}
 	return errors.Wrapf(err, "Path.Merge(%d, %v)", p.ID, pathIDs)
 }
 

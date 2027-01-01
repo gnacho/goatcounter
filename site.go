@@ -594,7 +594,7 @@ func (s Site) DeleteOlderThan(ctx context.Context, days int) error {
 		return errors.Errorf("days must be at least 14: %d", days)
 	}
 
-	return zdb.TX(ctx, func(ctx context.Context) error {
+	err := zdb.TX(ctx, func(ctx context.Context) error {
 		ival := Interval(ctx, days)
 
 		var pathIDs []SiteID
@@ -658,6 +658,13 @@ func (s Site) DeleteOlderThan(ctx context.Context, days int) error {
 
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+
+	// Paths may have been deleted; new hits must not use the cached IDs.
+	s.ClearCache(ctx, true)
+	return nil
 }
 
 // Sites is a list of sites.
