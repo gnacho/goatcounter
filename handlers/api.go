@@ -128,6 +128,7 @@ func (h api) mount(r chi.Router, db zdb.DB, ratelimits Ratelimits) {
 	a.Get("/api/v0/stats/total", zhttp.Wrap(h.countTotal))
 	a.Get("/api/v0/stats/hits", zhttp.Wrap(h.hits))
 	a.Get("/api/v0/stats/hits/{path_id}", zhttp.Wrap(h.refs))
+	a.Get("/api/v0/stats/sessions", zhttp.Wrap(h.sessions))
 	a.Get("/api/v0/stats/{page}", zhttp.Wrap(h.stats))
 	a.Get("/api/v0/stats/{page}/{id}", zhttp.Wrap(h.statsDetail))
 
@@ -1167,22 +1168,62 @@ type (
 	}
 )
 
+// GET /api/v0/stats/sessions stats
+// Get the number of sessions, bounces, and pageviews.
+//
+// This needs individual pageviews and sessions to be enabled in the site
+// settings. The limit and offset parameters are ignored, and include_paths
+// applies to the first page of a session.
+//
+// Query: apiStatsRequest
+// Response 200: goatcounter.SessionStats
+func (h api) sessions(w http.ResponseWriter, r *http.Request) error {
+	err := h.auth(r, w, goatcounter.APIPermStats)
+	if err != nil {
+		return err
+	}
+
+	var args apiStatsRequest
+	if _, err := h.dec.Decode(r, &args); err != nil {
+		return err
+	}
+	if args.Start.IsZero() {
+		args.Start = ztime.StartOf(ztime.AddPeriod(ztime.Now(r.Context()), -7, ztime.Day), ztime.Day)
+	}
+	if args.End.IsZero() {
+		args.End = ztime.EndOf(ztime.Now(r.Context()), ztime.Day)
+	}
+	includeIDs, _, err := findPaths(r.Context(), args.PathByName, args.IncludePaths, nil)
+	if err != nil {
+		return err
+	}
+
+	var stats goatcounter.SessionStats
+	err = stats.Get(r.Context(), ztime.NewRange(args.Start).To(args.End), includeIDs)
+	if err != nil {
+		return err
+	}
+	return zhttp.JSON(w, stats)
+}
+
 // GET /api/v0/stats/{page} stats
 // Get browser/system/etc. stats.
 //
 // Page can be: browsers, systems, locations, languages, sizes, campaigns,
-// toprefs, channels.
+// toprefs, channels, entries, exits.
 //
 // The "channels" page counts sessions by how people found the site: direct,
 // search, ai, social, email, campaign, referral, or internal. This uses the
 // referrer of the first page in a session.
+//
+// The "entries" and "exits" pages list the first and last page of sessions.
 //
 // Query: apiStatsRequest
 // Response 200: apiStatsResponse
 func (h api) stats(w http.ResponseWriter, r *http.Request) error {
 	v := goatcounter.NewValidate(r.Context())
 	page := v.Include("page", chi.URLParam(r, "page"), []string{
-		"browsers", "systems", "locations", "languages", "sizes", "campaigns", "toprefs", "channels"})
+		"browsers", "systems", "locations", "languages", "sizes", "campaigns", "toprefs", "channels", "entries", "exits"})
 	if v.HasErrors() {
 		return v
 	}
@@ -1232,6 +1273,10 @@ func (h api) stats(w http.ResponseWriter, r *http.Request) error {
 		f = stats.ListTopRefs
 	case "channels":
 		f = stats.ListChannels
+	case "entries":
+		f = stats.ListEntries
+	case "exits":
+		f = stats.ListExits
 	}
 	includeIDs, _, err := findPaths(r.Context(), args.PathByName, args.IncludePaths, nil)
 	if err != nil {

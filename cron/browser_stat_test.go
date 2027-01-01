@@ -29,7 +29,7 @@ func TestBrowserStats(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := `{false [{ Firefox 1 <nil>}]}`
+	want := `{false [{ Firefox 1 <nil> <nil>}]}`
 	out := fmt.Sprintf("%v", stats)
 	if want != out {
 		t.Errorf("\nwant: %s\nout:  %s", want, out)
@@ -50,7 +50,7 @@ func TestBrowserStats(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want = `{false [{ Firefox 2 <nil>} { Chrome 1 <nil>}]}`
+	want = `{false [{ Firefox 2 <nil> <nil>} { Chrome 1 <nil> <nil>}]}`
 	out = fmt.Sprintf("%v", stats)
 	if want != out {
 		t.Errorf("\nwant: %s\nout:  %s", want, out)
@@ -63,7 +63,7 @@ func TestBrowserStats(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want = `{false [{ Firefox 68 1 <nil>} { Firefox 69 1 <nil>}]}`
+	want = `{false [{ Firefox 68 1 <nil> <nil>} { Firefox 69 1 <nil> <nil>}]}`
 	out = fmt.Sprintf("%v", stats)
 	if want != out {
 		t.Errorf("\nwant: %s\nout:  %s", want, out)
