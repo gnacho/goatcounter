@@ -401,3 +401,36 @@ func TestSettingsMerge(t *testing.T) {
 		`)
 	})
 }
+
+func TestSettingsKeepGoals(t *testing.T) {
+	runTest(t, handlerTest{
+		setup: func(ctx context.Context, t *testing.T) {
+			site := goatcounter.MustGetSite(ctx)
+			site.Settings.Goals = []goatcounter.Goal{{Name: "Buy", Steps: []string{"/", "buy"}}}
+			if err := site.Update(ctx); err != nil {
+				t.Fatal(err)
+			}
+		},
+		router: newBackend,
+		path:   "/settings/main",
+		method: "POST",
+		auth:   true,
+		body: map[string]string{
+			"settings.public":  "private",
+			"settings.collect": "2",
+			"link_domain":      "example.com",
+		},
+		wantFormCode: 303,
+	}, func(t *testing.T, rr *httptest.ResponseRecorder, r *http.Request) {
+		var site goatcounter.Site
+		if err := site.ByID(r.Context(), 1); err != nil {
+			t.Fatal(err)
+		}
+		if site.LinkDomain != "https://example.com" && site.LinkDomain != "example.com" {
+			t.Errorf("form not saved: %q", site.LinkDomain)
+		}
+		if len(site.Settings.Goals) != 1 || site.Settings.Goals[0].Name != "Buy" {
+			t.Errorf("goals not kept: %v", site.Settings.Goals)
+		}
+	})
+}

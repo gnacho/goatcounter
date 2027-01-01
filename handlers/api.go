@@ -129,6 +129,8 @@ func (h api) mount(r chi.Router, db zdb.DB, ratelimits Ratelimits) {
 	a.Get("/api/v0/stats/hits", zhttp.Wrap(h.hits))
 	a.Get("/api/v0/stats/hits/{path_id}", zhttp.Wrap(h.refs))
 	a.Get("/api/v0/stats/sessions", zhttp.Wrap(h.sessions))
+	a.Get("/api/v0/stats/funnel", zhttp.Wrap(h.funnel))
+	a.Get("/api/v0/stats/goals", zhttp.Wrap(h.goals))
 	a.Get("/api/v0/stats/{page}", zhttp.Wrap(h.stats))
 	a.Get("/api/v0/stats/{page}/{id}", zhttp.Wrap(h.statsDetail))
 
@@ -1204,6 +1206,90 @@ func (h api) sessions(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return zhttp.JSON(w, stats)
+}
+
+type (
+	apiFunnelRequest struct {
+		// Start time, should be rounded to the hour {datetime, default: one week ago}.
+		Start time.Time `json:"start" query:"start"`
+
+		// End time, should be rounded to the hour {datetime, default: current time}.
+		End time.Time `json:"end" query:"end"`
+
+		// Path or event name for every step, in order. A "*" matches any text.
+		// This can be given more than once.
+		Steps []string `json:"steps" query:"steps"`
+	}
+	apiGoalsResponse struct {
+		Goals []apiGoal `json:"goals"`
+	}
+	apiGoal struct {
+		Name string `json:"name"`
+		goatcounter.Funnel
+	}
+)
+
+// GET /api/v0/stats/funnel stats
+// Get the number of sessions that visited pages or sent events in order.
+//
+// People can visit other pages in between the steps. This needs individual
+// pageviews and sessions to be enabled in the site settings.
+//
+// Query: apiFunnelRequest
+// Response 200: goatcounter.Funnel
+func (h api) funnel(w http.ResponseWriter, r *http.Request) error {
+	rng, err := h.funnelRange(w, r)
+	if err != nil {
+		return err
+	}
+	var f goatcounter.Funnel
+	err = f.Get(r.Context(), rng, r.URL.Query()["steps"])
+	if err != nil {
+		return err
+	}
+	return zhttp.JSON(w, f)
+}
+
+// GET /api/v0/stats/goals stats
+// Get the funnel for all goals in the site settings.
+//
+// Goals can be set by updating "settings.goals" for the site.
+//
+// Query: apiFunnelRequest
+// Response 200: apiGoalsResponse
+func (h api) goals(w http.ResponseWriter, r *http.Request) error {
+	rng, err := h.funnelRange(w, r)
+	if err != nil {
+		return err
+	}
+	resp := apiGoalsResponse{Goals: []apiGoal{}}
+	for _, g := range Site(r.Context()).Settings.Goals {
+		goal := apiGoal{Name: g.Name}
+		err := goal.Get(r.Context(), rng, g.Steps)
+		if err != nil {
+			return err
+		}
+		resp.Goals = append(resp.Goals, goal)
+	}
+	return zhttp.JSON(w, resp)
+}
+
+func (h api) funnelRange(w http.ResponseWriter, r *http.Request) (ztime.Range, error) {
+	err := h.auth(r, w, goatcounter.APIPermStats)
+	if err != nil {
+		return ztime.Range{}, err
+	}
+	var args apiFunnelRequest
+	if _, err := h.dec.Decode(r, &args); err != nil {
+		return ztime.Range{}, err
+	}
+	if args.Start.IsZero() {
+		args.Start = ztime.StartOf(ztime.AddPeriod(ztime.Now(r.Context()), -7, ztime.Day), ztime.Day)
+	}
+	if args.End.IsZero() {
+		args.End = ztime.EndOf(ztime.Now(r.Context()), ztime.Day)
+	}
+	return ztime.NewRange(args.Start).To(args.End), nil
 }
 
 // GET /api/v0/stats/{page} stats
