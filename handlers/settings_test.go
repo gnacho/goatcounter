@@ -321,7 +321,7 @@ func TestSettingsMerge(t *testing.T) {
 		t.Helper()
 		have := new(strings.Builder)
 		for _, q := range []string{
-			`select * from paths         order by path_id`,
+			`select path_id, site_id, path, title, event from paths         order by path_id`,
 			`select * from hit_counts    order by path_id`,
 			`select * from browser_stats order by path_id`,
 			`select site_id, path_id, system_id, day, count, name, version from system_stats

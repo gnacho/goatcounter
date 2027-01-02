@@ -11,7 +11,7 @@
 		try         { var set = JSON.parse(s.dataset.goatcounterSettings) }
 		catch (err) { console.error('invalid JSON in data-goatcounter-settings: ' + err) }
 		for (var k in set)
-			if (['no_onload', 'no_events', 'allow_local', 'allow_frame', 'path', 'title', 'referrer', 'event'].indexOf(k) > -1)
+			if (['no_onload', 'no_events', 'allow_local', 'allow_frame', 'path', 'title', 'referrer', 'event', 'status'].indexOf(k) > -1)
 				window.goatcounter[k] = set[k]
 	}
 
@@ -29,6 +29,8 @@
 			b: is_bot(),
 			q: location.search,
 		}
+		if (!data.e)
+			data.st = (vars.status === undefined ? get_status() : vars.status)
 
 		var rcb, pcb, tcb  // Save callbacks to apply later.
 		if (typeof(data.r) === 'function') rcb = data.r
@@ -65,6 +67,20 @@
 		return 0
 	}
 
+	// Get the HTTP status code of this page; not all browsers support this.
+	//
+	// This doesn't change if JavaScript navigates to another page, so it's only
+	// valid for the URL that was loaded first.
+	var first_href = location.href.split('#')[0]
+	var get_status = function() {
+		if (goatcounter.status !== undefined)
+			return goatcounter.status
+		if (!window.performance || !performance.getEntriesByType || location.href.split('#')[0] !== first_href)
+			return
+		var nav = performance.getEntriesByType('navigation')[0]
+		return (nav && nav.responseStatus) || undefined
+	}
+
 	// Object to urlencoded string, starting with a ?.
 	var urlencode = function(obj) {
 		var p = []
@@ -90,7 +106,8 @@
 	var get_path = function() {
 		var loc = location,
 			c = document.querySelector('link[rel="canonical"][href]')
-		if (c) {  // May be relative or point to different domain.
+		// Error pages often have a canonical pointing to the homepage.
+		if (c && !(get_status() >= 400)) {  // May be relative or point to different domain.
 			var a = document.createElement('a')
 			a.href = c.href
 			if (a.hostname.replace(/^www\./, '') === location.hostname.replace(/^www\./, ''))

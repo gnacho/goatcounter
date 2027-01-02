@@ -104,7 +104,8 @@ create table paths (
 
 	path           varchar        not null,
 	title          varchar        not null default '',
-	event          integer        default 0
+	event          integer        default 0,
+	status         integer        not null default 0
 );
 create unique index "paths#site_id#path" on paths(site_id, lower(path));
 create index        "paths#title"        on paths(lower(title));
@@ -377,6 +378,7 @@ insert into version values
 	('2026-02-12-1-rm-hit_stats'),
 	('2026-02-13-1-hits-width-postgres'),
 	('2026-02-13-1-hits-width-sqlite'),
-	('2026-02-25-1-indexes');
+	('2026-02-25-1-indexes'),
+	('2027-01-02-1-path-status');
 
 -- vim:ft=sql:tw=0

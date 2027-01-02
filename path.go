@@ -23,6 +23,9 @@ type Path struct {
 	Path  string     `db:"path" json:"path"`   // Path name
 	Title string     `db:"title" json:"title"` // Page title
 	Event zbool.Bool `db:"event" json:"event"` // Is this an event?
+
+	// HTTP status code of the last pageview, or 0 if it's not known.
+	Status int `db:"status" json:"status,omitempty"`
 }
 
 func (Path) Table() string { return "paths" }
@@ -63,7 +66,7 @@ func (p *Path) ByPath(ctx context.Context, path string) error {
 
 func (p *Path) GetOrInsert(ctx context.Context) error {
 	site := MustGetSite(ctx)
-	title := p.Title
+	title, status := p.Title, p.Status
 	k := strconv.Itoa(int(site.ID)) + p.Path
 	c, ok := cachePaths(ctx).Get(k)
 	if ok {
@@ -73,6 +76,9 @@ func (p *Path) GetOrInsert(ctx context.Context) error {
 		err := p.updateTitle(ctx, p.Title, title)
 		if err != nil {
 			log.Error(ctx, err, "path_id", p.ID, "title", title)
+		}
+		if p.updateStatus(ctx, status) {
+			cachePaths(ctx).Set(k, *p)
 		}
 		return nil
 	}
@@ -95,6 +101,7 @@ func (p *Path) GetOrInsert(ctx context.Context) error {
 		if err != nil {
 			log.Error(ctx, err, "path_id", p.ID, "title", title)
 		}
+		p.updateStatus(ctx, status)
 		cachePaths(ctx).Set(k, *p)
 		return nil
 	}
@@ -126,6 +133,21 @@ func (p *Path) GetOrInsert(ctx context.Context) error {
 
 	cachePaths(ctx).Set(k, *p)
 	return nil
+}
+
+// Update the status if it's known and different. Reports if it was changed.
+func (p *Path) updateStatus(ctx context.Context, status int) bool {
+	if status == 0 || status == p.Status {
+		return false
+	}
+	err := zdb.Exec(ctx, `/* Path.updateStatus */
+		update paths set status=? where path_id=? and site_id=?`, status, p.ID, p.Site)
+	if err != nil {
+		log.Error(ctx, err, "path_id", p.ID, "status", status)
+		return false
+	}
+	p.Status = status
+	return true
 }
 
 func (p Path) updateTitle(ctx context.Context, currentTitle, newTitle string) error {

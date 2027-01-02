@@ -37,6 +37,7 @@ type Hit struct {
 	Query     string     `db:"-" json:"q,omitempty"`
 	Bot       int        `db:"-" json:"b,omitempty"`
 	NoSession zbool.Bool `db:"-" json:"ns,omitempty"`
+	Status    int        `db:"-" json:"st,omitempty"` // HTTP status code of the page.
 
 	RefScheme       string     `db:"ref_scheme" json:"-"`
 	UserAgentHeader string     `db:"-" json:"-"`
@@ -282,6 +283,9 @@ func (h *Hit) Defaults(ctx context.Context, initial bool) error {
 	if h.Bot == 0 {
 		// Get or insert path.
 		path := Path{Path: h.Path, Title: h.Title, Event: h.Event}
+		if !h.Event && h.Status >= 100 && h.Status <= 599 {
+			path.Status = h.Status
+		}
 		err := path.GetOrInsert(ctx)
 		if err != nil {
 			return errors.Wrap(err, "Hit.Defaults")

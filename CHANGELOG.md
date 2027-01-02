@@ -38,6 +38,10 @@ to 18, which means you'll have to do a dump/restore or use pg_upgrade.
   events in order, and `/api/v0/stats/goals` to get this for all goals in the
   site settings.
 
+- Add `/api/v0/stats/not-found` to list pages that returned a 404. This uses the
+  status code from the browser, which needs the latest version of `count.js` and
+  isn't supported in all browsers; set `goatcounter.status` to send it manually.
+
 ### Fixes
 
 - Improve performance of filter with a large amount (100,000s) of paths.
