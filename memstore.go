@@ -34,8 +34,9 @@ var (
 type sessionKey string
 
 type ms struct {
-	hitMu sync.RWMutex
-	hits  []Hit
+	hitMu      sync.RWMutex
+	hits       []Hit
+	engagement []Hit
 
 	sessionMu     sync.RWMutex
 	sessions      map[sessionKey]zint.Uint128          // sessionKey → sessionID

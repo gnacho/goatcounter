@@ -244,6 +244,20 @@ create index "language_stats#day"      on language_stats {{psql "using brin"}}(d
 create index "language_stats#site_id"  on language_stats(site_id);
 create index "language_stats#language" on language_stats(language);
 
+create table engagement (
+	site_id        integer        not null,
+	path_id        integer        not null,
+
+	day            date           not null                 {{check_date "day"}},
+	views          integer        not null,
+	seconds        integer        not null,
+	scroll         integer        not null,
+
+	constraint "engagement#site_id#path_id#day" unique(site_id, path_id, day)
+);
+{{replica "engagement" "engagement#site_id#path_id#day"}}
+create index "engagement#site_id#day" on engagement(site_id, day);
+
 create table campaign_stats (
 	site_id        integer        not null,
 	path_id        integer        not null,
@@ -379,6 +393,7 @@ insert into version values
 	('2026-02-13-1-hits-width-postgres'),
 	('2026-02-13-1-hits-width-sqlite'),
 	('2026-02-25-1-indexes'),
-	('2027-01-02-1-path-status');
+	('2027-01-02-1-path-status'),
+	('2027-01-02-2-engagement');
 
 -- vim:ft=sql:tw=0

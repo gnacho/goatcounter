@@ -129,6 +129,7 @@ func (h api) mount(r chi.Router, db zdb.DB, ratelimits Ratelimits) {
 	a.Get("/api/v0/stats/hits", zhttp.Wrap(h.hits))
 	a.Get("/api/v0/stats/hits/{path_id}", zhttp.Wrap(h.refs))
 	a.Get("/api/v0/stats/sessions", zhttp.Wrap(h.sessions))
+	a.Get("/api/v0/stats/engagement", zhttp.Wrap(h.engagement))
 	a.Get("/api/v0/stats/funnel", zhttp.Wrap(h.funnel))
 	a.Get("/api/v0/stats/goals", zhttp.Wrap(h.goals))
 	a.Get("/api/v0/stats/{page}", zhttp.Wrap(h.stats))
@@ -1206,6 +1207,49 @@ func (h api) sessions(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return zhttp.JSON(w, stats)
+}
+
+// GET /api/v0/stats/engagement stats
+// Get the average time pages were visible, and how far people scrolled.
+//
+// This is measured by count.js, and not available for pageviews sent in another
+// way.
+//
+// Query: apiStatsRequest
+// Response 200: goatcounter.Engagement
+func (h api) engagement(w http.ResponseWriter, r *http.Request) error {
+	err := h.auth(r, w, goatcounter.APIPermStats)
+	if err != nil {
+		return err
+	}
+
+	args := apiStatsRequest{Limit: 20}
+	if _, err := h.dec.Decode(r, &args); err != nil {
+		return err
+	}
+	if args.Start.IsZero() {
+		args.Start = ztime.StartOf(ztime.AddPeriod(ztime.Now(r.Context()), -7, ztime.Day), ztime.Day)
+	}
+	if args.End.IsZero() {
+		args.End = ztime.EndOf(ztime.Now(r.Context()), ztime.Day)
+	}
+	if h.apiMax > 0 && args.Limit > h.apiMax {
+		args.Limit = h.apiMax
+	}
+	if args.Limit < 1 {
+		args.Limit = 1
+	}
+	includeIDs, _, err := findPaths(r.Context(), args.PathByName, args.IncludePaths, nil)
+	if err != nil {
+		return err
+	}
+
+	var e goatcounter.Engagement
+	err = e.Get(r.Context(), ztime.NewRange(args.Start).To(args.End), includeIDs, args.Limit, args.Offset)
+	if err != nil {
+		return err
+	}
+	return zhttp.JSON(w, e)
 }
 
 type (

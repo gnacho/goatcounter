@@ -31,7 +31,7 @@ var reserved = []string{
 	"stat", "stats",
 }
 
-var statTables = []string{"system_stats", "browser_stats", "location_stats", "language_stats", "size_stats"}
+var statTables = []string{"system_stats", "browser_stats", "location_stats", "language_stats", "size_stats", "engagement"}
 
 type (
 	SiteID  int32

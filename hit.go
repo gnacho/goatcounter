@@ -39,6 +39,13 @@ type Hit struct {
 	NoSession zbool.Bool `db:"-" json:"ns,omitempty"`
 	Status    int        `db:"-" json:"st,omitempty"` // HTTP status code of the page.
 
+	// How long the page was visible and how far someone scrolled since the last
+	// time this was sent for the pageview. This is stored as engagement and not
+	// as a pageview if Seconds is set.
+	Seconds *int `db:"-" json:"d,omitempty"`
+	Scroll  int  `db:"-" json:"y,omitempty"`
+	First   bool `db:"-" json:"n,omitempty"`
+
 	RefScheme       string     `db:"ref_scheme" json:"-"`
 	UserAgentHeader string     `db:"-" json:"-"`
 	Location        string     `db:"location" json:"-"`

@@ -1,0 +1,13 @@
+create table engagement (
+	site_id        integer        not null,
+	path_id        integer        not null,
+
+	day            date           not null                 {{check_date "day"}},
+	views          integer        not null,
+	seconds        integer        not null,
+	scroll         integer        not null,
+
+	constraint "engagement#site_id#path_id#day" unique(site_id, path_id, day)
+);
+{{replica "engagement" "engagement#site_id#path_id#day"}}
+create index "engagement#site_id#day" on engagement(site_id, day);
