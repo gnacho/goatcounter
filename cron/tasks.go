@@ -220,7 +220,7 @@ func vacuumDeleted(ctx context.Context) error {
 			for _, t := range []string{"hits", "paths",
 				"hit_counts", "ref_counts",
 				"browser_stats", "system_stats", "location_stats", "language_stats", "size_stats",
-				"campaign_stats", "engagement", "exports", "api_tokens", "users", "sites"} {
+				"campaign_stats", "engagement", "annotations", "exports", "api_tokens", "users", "sites"} {
 
 				err := zdb.Exec(ctx, fmt.Sprintf(`delete from %s where site_id=%d`, t, s.ID))
 				if err != nil {

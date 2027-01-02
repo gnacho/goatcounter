@@ -258,6 +258,16 @@ create table engagement (
 {{replica "engagement" "engagement#site_id#path_id#day"}}
 create index "engagement#site_id#day" on engagement(site_id, day);
 
+create table annotations (
+	annotation_id  {{auto_increment}},
+	site_id        integer        not null,
+
+	day            date           not null                 {{check_date "day"}},
+	text           varchar        not null,
+	created_at     timestamp      not null                 {{check_timestamp "created_at"}}
+);
+create index "annotations#site_id#day" on annotations(site_id, day);
+
 create table campaign_stats (
 	site_id        integer        not null,
 	path_id        integer        not null,
@@ -394,6 +404,7 @@ insert into version values
 	('2026-02-13-1-hits-width-sqlite'),
 	('2026-02-25-1-indexes'),
 	('2027-01-02-1-path-status'),
-	('2027-01-02-2-engagement');
+	('2027-01-02-2-engagement'),
+	('2027-01-02-3-annotations');
 
 -- vim:ft=sql:tw=0

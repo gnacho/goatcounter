@@ -125,6 +125,9 @@ func (h api) mount(r chi.Router, db zdb.DB, ratelimits Ratelimits) {
 	a.Post("/api/v0/count", zhttp.Wrap(h.count))
 
 	a.Get("/api/v0/paths", zhttp.Wrap(h.paths))
+	a.Get("/api/v0/annotations", zhttp.Wrap(h.annotationList))
+	a.Put("/api/v0/annotations", zhttp.Wrap(h.annotationCreate))
+	a.Delete("/api/v0/annotations/{id}", zhttp.Wrap(h.annotationDelete))
 	a.Get("/api/v0/stats/total", zhttp.Wrap(h.countTotal))
 	a.Get("/api/v0/stats/hits", zhttp.Wrap(h.hits))
 	a.Get("/api/v0/stats/hits/{path_id}", zhttp.Wrap(h.refs))
@@ -686,6 +689,96 @@ func (h api) count(w http.ResponseWriter, r *http.Request) error {
 
 	w.WriteHeader(http.StatusAccepted)
 	return zhttp.JSON(w, respOK)
+}
+
+type (
+	apiAnnotationsRequest struct {
+		// First day to list {datetime, default: everything}.
+		Start time.Time `json:"start" query:"start"`
+
+		// Last day to list {datetime, default: everything}.
+		End time.Time `json:"end" query:"end"`
+	}
+	apiAnnotationCreateRequest struct {
+		Day  string `json:"day"`  // Day as YYYY-MM-DD.
+		Text string `json:"text"` // Up to 500 characters.
+	}
+	apiAnnotationsResponse struct {
+		Annotations goatcounter.Annotations `json:"annotations"`
+	}
+)
+
+// GET /api/v0/annotations annotations
+// List notes about things that happened on a day, sorted by day.
+//
+// Query: apiAnnotationsRequest
+// Response 200: apiAnnotationsResponse
+func (h api) annotationList(w http.ResponseWriter, r *http.Request) error {
+	err := h.auth(r, w, goatcounter.APIPermStats)
+	if err != nil {
+		return err
+	}
+
+	var args apiAnnotationsRequest
+	if _, err := h.dec.Decode(r, &args); err != nil {
+		return err
+	}
+	if args.End.IsZero() {
+		args.End = time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
+	}
+
+	var a goatcounter.Annotations
+	err = a.List(r.Context(), ztime.NewRange(args.Start).To(args.End))
+	if err != nil {
+		return err
+	}
+	return zhttp.JSON(w, apiAnnotationsResponse{a})
+}
+
+// PUT /api/v0/annotations annotations
+// Add a note to a day. This needs the permission to update sites.
+//
+// Request body: apiAnnotationCreateRequest
+// Response 200: goatcounter.Annotation
+func (h api) annotationCreate(w http.ResponseWriter, r *http.Request) error {
+	err := h.auth(r, w, goatcounter.APIPermSiteUpdate)
+	if err != nil {
+		return err
+	}
+
+	var args apiAnnotationCreateRequest
+	if _, err := h.dec.Decode(r, &args); err != nil {
+		return err
+	}
+	a := goatcounter.Annotation{Day: args.Day, Text: strings.TrimSpace(args.Text)}
+	err = a.Insert(r.Context())
+	if err != nil {
+		return err
+	}
+	return zhttp.JSON(w, a)
+}
+
+// DELETE /api/v0/annotations/{id} annotations
+// Remove a note. This needs the permission to update sites.
+//
+// Response 200: {empty}
+func (h api) annotationDelete(w http.ResponseWriter, r *http.Request) error {
+	err := h.auth(r, w, goatcounter.APIPermSiteUpdate)
+	if err != nil {
+		return err
+	}
+
+	v := goatcounter.NewValidate(r.Context())
+	id := goatcounter.AnnotationID(v.Integer32("id", chi.URLParam(r, "id")))
+	if v.HasErrors() {
+		return v
+	}
+	var a goatcounter.Annotation
+	err = a.Delete(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	return zhttp.JSON(w, map[string]string{"status": "ok"})
 }
 
 type apiSitesResponse struct {

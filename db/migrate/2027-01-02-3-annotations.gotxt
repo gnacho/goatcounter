@@ -1,0 +1,9 @@
+create table annotations (
+	annotation_id  {{auto_increment}},
+	site_id        integer        not null,
+
+	day            date           not null                 {{check_date "day"}},
+	text           varchar        not null,
+	created_at     timestamp      not null                 {{check_timestamp "created_at"}}
+);
+create index "annotations#site_id#day" on annotations(site_id, day);

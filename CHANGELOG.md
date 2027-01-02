@@ -47,6 +47,9 @@ to 18, which means you'll have to do a dump/restore or use pg_upgrade.
   stored as a total per page and day; it's not stored for every visitor. Use
   `no_engagement` to disable it.
 
+- Add `/api/v0/annotations` to add notes to a day, for example for a new release
+  or newsletter.
+
 ### Fixes
 
 - Improve performance of filter with a large amount (100,000s) of paths.
