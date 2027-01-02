@@ -163,6 +163,41 @@ func (h *HitStats) ListTopRefs(ctx context.Context, rng ztime.Range, pathFilter 
 	return nil
 }
 
+// ListNotFound lists all paths where the last pageview was a 404 or 410.
+func (h *HitStats) ListNotFound(ctx context.Context, rng ztime.Range, pathFilter PathFilter, limit, offset int) error {
+	filterSQL, filterParams := pathFilter.SQL(ctx)
+	err := zdb.Select(ctx, &h.Stats, `/* HitStats.ListNotFound */
+		with p as (
+			select path_id, path from paths
+			where site_id = :site and status in (404, 410)
+		)
+		select p.path_id as id, p.path as name, sum(x.total) as count
+		from (
+			select path_id, total from hit_counts
+			where site_id = :site and hour >= :start and hour <= :end and :filter
+		) x
+		join p on p.path_id = x.path_id
+		group by p.path_id, p.path
+		order by count desc, p.path_id
+		limit :limit offset :offset`,
+		filterParams, map[string]any{
+			"site":   MustGetSite(ctx).ID,
+			"start":  rng.Start,
+			"end":    rng.End,
+			"filter": filterSQL,
+			"limit":  limit + 1,
+			"offset": offset,
+		})
+	if err != nil {
+		return errors.Wrap(err, "HitStats.ListNotFound")
+	}
+	if len(h.Stats) > limit {
+		h.More = true
+		h.Stats = h.Stats[:limit]
+	}
+	return nil
+}
+
 // ListTopRef lists all paths by referrer.
 func (h *HitStats) ListTopRef(ctx context.Context, ref string, rng ztime.Range, pathFilter PathFilter, limit, offset int) error {
 	var (

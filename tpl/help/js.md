@@ -67,6 +67,7 @@ returns `null`.
 | `title`      | Human-readable title. Default is `document.title`.                                                                                                 |
 | `referrer`   | Where the user came from; can be an URL (`https://example.com`) or any string (`June Newsletter`). Default is to use the `Referer` header.         |
 | `event`      | Treat the `path` as an event, rather than a URL. Boolean.                                                                                          |
+| `status`     | HTTP status code of the page, to find broken links. Default is to get it from the browser, which doesn’t work in all browsers. Can’t be a callback. |
 | `no_session` | Don’t track sessions for this pageview so it will always be counted, even if the user reloaded the page. Mainly useful for events, if you want to track e.g. every button click. Generally not recommended for pageviews except for special scenarios. |
 
 Like with the settings above, you can use both the `data-goatcounter-settings`

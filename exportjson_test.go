@@ -60,7 +60,7 @@ func TestJSONExport(t *testing.T) {
 	testData := func(t *testing.T, firstPathID int) {
 		t.Helper()
 		haveData := new(bytes.Buffer)
-		zdb.Dump(ctx, haveData, `select * from paths`)
+		zdb.Dump(ctx, haveData, `select path_id, site_id, path, title, event from paths`)
 		zdb.Dump(ctx, haveData, `select * from refs`)
 		zdb.Dump(ctx, haveData, `select * from browsers`)
 		zdb.Dump(ctx, haveData, `select * from systems`)

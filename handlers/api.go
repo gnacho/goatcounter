@@ -1296,7 +1296,7 @@ func (h api) funnelRange(w http.ResponseWriter, r *http.Request) (ztime.Range, e
 // Get browser/system/etc. stats.
 //
 // Page can be: browsers, systems, locations, languages, sizes, campaigns,
-// toprefs, channels, entries, exits.
+// toprefs, channels, entries, exits, not-found.
 //
 // The "channels" page counts sessions by how people found the site: direct,
 // search, ai, social, email, campaign, referral, or internal. This uses the
@@ -1304,12 +1304,16 @@ func (h api) funnelRange(w http.ResponseWriter, r *http.Request) (ztime.Range, e
 //
 // The "entries" and "exits" pages list the first and last page of sessions.
 //
+// The "not-found" page lists paths for which the last pageview was a 404 or 410
+// error. Use /api/v0/stats/hits/{path_id} to see where the visitors came from.
+//
 // Query: apiStatsRequest
 // Response 200: apiStatsResponse
 func (h api) stats(w http.ResponseWriter, r *http.Request) error {
 	v := goatcounter.NewValidate(r.Context())
 	page := v.Include("page", chi.URLParam(r, "page"), []string{
-		"browsers", "systems", "locations", "languages", "sizes", "campaigns", "toprefs", "channels", "entries", "exits"})
+		"browsers", "systems", "locations", "languages", "sizes", "campaigns", "toprefs", "channels", "entries", "exits",
+		"not-found"})
 	if v.HasErrors() {
 		return v
 	}
@@ -1363,6 +1367,8 @@ func (h api) stats(w http.ResponseWriter, r *http.Request) error {
 		f = stats.ListEntries
 	case "exits":
 		f = stats.ListExits
+	case "not-found":
+		f = stats.ListNotFound
 	}
 	includeIDs, _, err := findPaths(r.Context(), args.PathByName, args.IncludePaths, nil)
 	if err != nil {
