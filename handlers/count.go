@@ -102,6 +102,16 @@ func (h backend) count(w http.ResponseWriter, r *http.Request) error {
 		return zhttp.Bytes(w, gif)
 	}
 
+	if hit.Seconds != nil {
+		if hit.Event {
+			w.Header().Add("X-Goatcounter", "d parameter can't be used for events")
+			w.WriteHeader(400)
+			return zhttp.Bytes(w, gif)
+		}
+		goatcounter.Memstore.AppendEngagement(hit)
+		return zhttp.Bytes(w, gif)
+	}
+
 	goatcounter.Memstore.Append(hit)
 	return zhttp.Bytes(w, gif)
 }

@@ -92,6 +92,11 @@ func persistAndStat(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Log this, as we still want to update the stats for the hits.
+	err = goatcounter.Memstore.PersistEngagement(ctx)
+	if err != nil {
+		l.Error(ctx, err)
+	}
 	tookMemstore := time.Since(start).Round(time.Millisecond)
 
 	var (
@@ -119,7 +124,7 @@ func persistAndStat(ctx context.Context) error {
 				"stats", time.Since(startStats).Round(time.Millisecond),
 			))
 	}
-	return err
+	return nil
 }
 
 // UpdateStats updates all the stats tables.
@@ -215,7 +220,7 @@ func vacuumDeleted(ctx context.Context) error {
 			for _, t := range []string{"hits", "paths",
 				"hit_counts", "ref_counts",
 				"browser_stats", "system_stats", "location_stats", "language_stats", "size_stats",
-				"campaign_stats", "exports", "api_tokens", "users", "sites"} {
+				"campaign_stats", "engagement", "exports", "api_tokens", "users", "sites"} {
 
 				err := zdb.Exec(ctx, fmt.Sprintf(`delete from %s where site_id=%d`, t, s.ID))
 				if err != nil {

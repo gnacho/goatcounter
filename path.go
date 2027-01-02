@@ -64,10 +64,12 @@ func (p *Path) ByPath(ctx context.Context, path string) error {
 	return errors.Wrapf(err, "Path.ByPath(%q)", path)
 }
 
+func pathCacheKey(siteID SiteID, path string) string { return strconv.Itoa(int(siteID)) + path }
+
 func (p *Path) GetOrInsert(ctx context.Context) error {
 	site := MustGetSite(ctx)
 	title, status := p.Title, p.Status
-	k := strconv.Itoa(int(site.ID)) + p.Path
+	k := pathCacheKey(site.ID, p.Path)
 	c, ok := cachePaths(ctx).Get(k)
 	if ok {
 		*p = c
@@ -212,11 +214,12 @@ func (p Path) Merge(ctx context.Context, paths Paths) error {
 
 			sel[i] = ":path_id"
 			selCTE = slices.Delete(selCTE, i, i+1)
-			l := len(selCTE) - 1
+			n := max(t.Sums, 1)
+			for l := len(selCTE) - n; l < len(selCTE); l++ {
+				selCTE[l] = fmt.Sprintf("sum(%[1]s) as %[1]s", selCTE[l])
+			}
 
-			selCTE[l] = fmt.Sprintf("sum(%[1]s) as %[1]s", selCTE[l])
-
-			group = append(group[i+1:len(group)-1], "site_id")
+			group = append(group[i+1:len(group)-n], "site_id")
 
 			err := zdb.Exec(ctx, `load:paths.Merge`, map[string]any{
 				"Table":      t.Table,

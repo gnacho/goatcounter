@@ -11,7 +11,7 @@
 		try         { var set = JSON.parse(s.dataset.goatcounterSettings) }
 		catch (err) { console.error('invalid JSON in data-goatcounter-settings: ' + err) }
 		for (var k in set)
-			if (['no_onload', 'no_events', 'allow_local', 'allow_frame', 'path', 'title', 'referrer', 'event', 'status'].indexOf(k) > -1)
+			if (['no_onload', 'no_events', 'no_engagement', 'allow_local', 'allow_frame', 'path', 'title', 'referrer', 'event', 'status'].indexOf(k) > -1)
 				window.goatcounter[k] = set[k]
 	}
 
@@ -153,6 +153,66 @@
 		return endpoint + urlencode(data)
 	}
 
+	// Measure how long the page is visible and how far it's scrolled, and send
+	// this when the page is hidden or closed.
+	//
+	// Pages can be hidden more than once, so only send what was added since the
+	// last time.
+	var page = null
+	var scroll_pos = function() {
+		if (page)
+			page.pos = Math.max(page.pos, (window.pageYOffset || 0) + window.innerHeight)
+	}
+	var send_engagement = function() {
+		if (!page || page.since === null)
+			return
+		scroll_pos()
+		page.time += Date.now() - page.since
+		page.since = null
+
+		var height = Math.max(document.documentElement.scrollHeight, 1),
+			sec    = Math.min(Math.round(page.time / 1000), 1800),
+			scroll = Math.max(Math.min(Math.round(page.pos / height * 100), 100), page.sent_scroll),
+			first  = page.sent_sec === -1
+		if (!first && sec === page.sent_sec && scroll === page.sent_scroll)
+			return
+		navigator.sendBeacon(page.endpoint + urlencode({
+			p: page.path,
+			d: sec - (first ? 0 : page.sent_sec),
+			y: scroll - page.sent_scroll,
+			n: first,
+			rnd: Math.random().toString(36).substr(2, 5),
+		}))
+		page.sent_sec    = sec
+		page.sent_scroll = scroll
+	}
+	var track_engagement = function(url) {
+		var q = {}
+		url.substr(url.indexOf('?') + 1).split('&').forEach(function(p) {
+			p = p.split('=')
+			q[p[0]] = decodeURIComponent(p[1] || '')
+		})
+		if (q.e || q.b > 0 || goatcounter.no_engagement || !navigator.sendBeacon || !('visibilityState' in document))
+			return
+
+		if (page)  // Navigated to new page with JavaScript.
+			send_engagement()
+		else {
+			document.addEventListener('visibilitychange', function() {
+				if (document.visibilityState === 'hidden')
+					send_engagement()
+				else if (page.since === null)
+					page.since = Date.now()
+			})
+			// Not all browsers send visibilitychange when navigating away.
+			window.addEventListener('pagehide', send_engagement)
+			window.addEventListener('pageshow', function() { if (page.since === null) page.since = Date.now() })
+			window.addEventListener('scroll', scroll_pos, {passive: true})
+		}
+		page = {path: q.p, endpoint: url.substr(0, url.indexOf('?')), since: Date.now(), time: 0, pos: 0, sent_sec: -1, sent_scroll: 0}
+		scroll_pos()
+	}
+
 	// Count a hit.
 	window.goatcounter.count = function(vars) {
 		var f = goatcounter.filter()
@@ -161,6 +221,7 @@
 		var url = goatcounter.url(vars)
 		if (!url)
 			return warn('not counting because path callback returned null')
+		track_engagement(url)
 
 		if (!navigator || !navigator.sendBeacon || !navigator.sendBeacon(url)) {
 			// This mostly fails due to being blocked by CSP; try again with an

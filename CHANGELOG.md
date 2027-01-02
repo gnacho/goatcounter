@@ -42,6 +42,11 @@ to 18, which means you'll have to do a dump/restore or use pg_upgrade.
   status code from the browser, which needs the latest version of `count.js` and
   isn't supported in all browsers; set `goatcounter.status` to send it manually.
 
+- Add `/api/v0/stats/engagement` to get the average time pages were visible and
+  how far people scrolled. This needs the latest version of `count.js`, and is
+  stored as a total per page and day; it's not stored for every visitor. Use
+  `no_engagement` to disable it.
+
 ### Fixes
 
 - Improve performance of filter with a large amount (100,000s) of paths.

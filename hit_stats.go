@@ -21,6 +21,7 @@ type tbl struct {
 	Columns    []string
 	Constraint string
 	Update     string
+	Sums       int // Number of columns with totals at the end; 0 is the same as 1.
 
 	onConflict string
 }
@@ -51,6 +52,7 @@ var Tables = struct {
 	HitCounts, RefCounts                        tbl
 	BrowserStats, SystemStats, SizeStats        tbl
 	LocationStats, LanguageStats, CampaignStats tbl
+	Engagement                                  tbl
 }{
 	HitCounts: tbl{
 		Table:      "hit_counts",
@@ -99,6 +101,15 @@ var Tables = struct {
 		Columns:    []string{"site_id", "path_id", "day", "campaign_id", "ref", "count"},
 		Constraint: "site_id#path_id#campaign_id#ref#day",
 		Update:     `count = campaign_stats.count + excluded.count`,
+	},
+	Engagement: tbl{
+		Table:      "engagement",
+		Columns:    []string{"site_id", "path_id", "day", "views", "seconds", "scroll"},
+		Constraint: "site_id#path_id#day",
+		Update: `views = engagement.views + excluded.views,
+			seconds = engagement.seconds + excluded.seconds,
+			scroll = engagement.scroll + excluded.scroll`,
+		Sums: 3,
 	},
 }
 
